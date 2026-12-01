@@ -1,3 +1,4 @@
 ts,temp_out,hum_out,dewpoint,feels_like,temp_in,hum_in,pressure,wind_speed,wind_gust,wind_dir,rain_rate,rain_day,rain_total,solar,uv,rain_mm
 1796083499,0.7,97.0,0.2,-0.7,,,1012.0,0.36,0.0,81.0,0.0,0.0,,0.0,0.0,0.0
 1796084099,0.6,97.0,0.2,-0.8,,,1012.1,0.0,0.0,87.0,0.0,0.0,,0.0,0.0,0.0
+1796084699,0.6,97.0,0.2,-0.8,,,1011.8,0.0,0.0,37.0,0.0,0.0,,0.0,0.0,0.0
