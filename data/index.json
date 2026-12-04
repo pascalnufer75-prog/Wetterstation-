@@ -7,8 +7,8 @@
   "2026-12"
  ],
  "updated": 1796369924,
- "last_error": null,
+ "last_error": "<urlopen error _ssl.c:1063: The handshake operation timed out>",
  "source": "https://app.weathercloud.net/d4526664740",
  "tageswerte": true,
- "last_error_time": 1796369877
+ "last_error_time": 1796370502
 }
