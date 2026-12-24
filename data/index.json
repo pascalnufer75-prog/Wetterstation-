@@ -7,8 +7,8 @@
   "2026-12"
  ],
  "updated": 1798081537,
- "last_error": null,
+ "last_error": "Weathercloud lieferte keine Messwerte",
  "source": "https://app.weathercloud.net/d4526664740",
  "tageswerte": true,
- "last_error_time": 1796376136
+ "last_error_time": 1798082421
 }
