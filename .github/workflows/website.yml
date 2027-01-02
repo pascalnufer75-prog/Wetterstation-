@@ -28,6 +28,9 @@ jobs:
         run: echo "::notice::Noch keine FTP-Zugangsdaten hinterlegt - Upload uebersprungen."
       - uses: actions/checkout@v5
         if: env.HAS_FTP == 'true'
+      - name: App-Icons erzeugen
+        run: python3 make_icons.py docs
+
       - name: Per FTPS hochladen (lftp)
         if: env.HAS_FTP == 'true'
         run: |
