@@ -89,7 +89,7 @@ const realFailed = new Set();   // Fotos, die nicht laden (dann nicht bei jedem 
 /* Schneedecke schätzen (keine Schneehöhen-Messung): Niederschlag bei Tagesmittel unter ca. 2 °C zählt als Schnee,
    bei Plusgraden schmilzt die Decke (ca. 2.5 mm Wasser je Grad und Tag). Aus den Messwerten der letzten Wochen gerechnet. */
 const SNOW = { swe: 0, at: 0, busy: false };
-const CATCH = 1.7;   // Eichung: der Regenmesser fängt Schnee zu wenig auf (15-20 cm Schnee am 2.1.2027 gegen ca. 10 mm gemessen)
+const CATCH = 1.2;   // Eichung: 2.1.2027 lagen laut bergfex 15-20 cm, die Messwerte ergaben ca. 15 mm Schneewasser
 function ensureSnow() {
   if (SNOW.busy || Date.now() - SNOW.at < 30 * 60e3 || typeof StaticBackend === "undefined" || !StaticBackend.DATA_URL) return;
   SNOW.busy = true;
