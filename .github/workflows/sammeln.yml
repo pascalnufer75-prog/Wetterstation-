@@ -21,6 +21,12 @@ jobs:
   sammeln:
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    env:
+      HAS_FTP: ${{ secrets.FTP_SERVER != '' }}
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      FTP_DIR: ${{ secrets.FTP_DIR || '/' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -38,6 +44,10 @@ jobs:
             git checkout -q --orphan daten
           fi
 
+      - name: lftp für den Upload nach Servertown installieren
+        if: env.HAS_FTP == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
       - name: Station alle 5 Minuten abfragen
         run: |
           ende=$(( $(date +%s) + 330 * 60 ))
@@ -54,6 +64,11 @@ jobs:
                 git push -q origin daten || echo "Push fehlgeschlagen, nächster Versuch beim nächsten Abruf"
               fi
             )
+            # Kopie der Messwerte auf Servertown (die Seite liest zuerst dort, GitHub ist die Reserve)
+            if [ "$HAS_FTP" = "true" ]; then
+              lftp -u "$FTP_USERNAME,$FTP_PASSWORD" "ftp://$FTP_SERVER" -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set net:max-retries 2; set net:timeout 20; mirror -R --only-newer --no-perms ./daten/data ${FTP_DIR%/}/data; bye" \
+                || echo "Upload nach Servertown fehlgeschlagen, nächster Versuch beim nächsten Abruf"
+            fi
             [ $(( $(date +%s) + 300 )) -ge "$ende" ] && break
             sleep 300
           done
