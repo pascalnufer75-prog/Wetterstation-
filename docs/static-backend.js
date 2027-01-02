@@ -21,7 +21,9 @@ const StaticBackend = (() => {
   const metaRepo = document.querySelector('meta[name="wetter-repo"]')?.content;
   const slug = gh && ghRepo ? `${gh[1]}/${ghRepo}` : metaRepo;
   const RAW = slug ? `https://raw.githubusercontent.com/${slug}` : null;
-  const DATA_URL = RAW ? `${RAW}/daten/data/` : "data/";
+  const GH_DATA = RAW ? `${RAW}/daten/data/` : "data/";
+  let DATA_URL = GH_DATA;   // bevorzugt die Kopie auf dem eigenen Server (data/), sonst GitHub
+  let srcCheckedAt = 0;
   const CONFIG_URL = RAW ? `${RAW}/main/config.json` : "../config.json";
 
   let rows = [];               // [{ts, temp_out, ...}] nach Zeit sortiert
@@ -45,8 +47,21 @@ const StaticBackend = (() => {
     });
   }
 
+  // Liegt neben der Seite ein frischer Ordner data/ (vom Sammel-Workflow hochgeladen), wird dieser gelesen; sonst GitHub.
+  async function pickSource() {
+    if (!RAW || Date.now() - srcCheckedAt < 10 * 60e3) return;
+    srcCheckedAt = Date.now();
+    let local = false;
+    try {
+      const r = await fetch("data/index.json" + bust());
+      if (r.ok) { const j = await r.json(); local = !!j.updated && Date.now() / 1000 - j.updated < 3 * 3600; }
+    } catch (e) { /* kein lokaler Ordner */ }
+    DATA_URL = local ? "data/" : GH_DATA;
+  }
+
   async function load(force = false) {
     if (!force && Date.now() - loadedAt < 60e3 && rows.length) return;
+    await pickSource();
     const [idx, cfg] = await Promise.all([
       fetch(DATA_URL + "index.json" + bust()).then((r) => (r.ok ? r.json() : { months: [] })).catch(() => ({ months: [] })),
       Object.keys(repoConfig).length ? repoConfig : fetch(CONFIG_URL + bust()).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
@@ -373,5 +388,5 @@ const StaticBackend = (() => {
     download(`wetterstation-${new Date().toISOString().slice(0, 10)}.db`, new Blob([data], { type: "application/vnd.sqlite3" }));
   }
 
-  return { request, exportTable, exportSqlite, DATA_URL };
+  return { request, exportTable, exportSqlite, get DATA_URL() { return DATA_URL; } };
 })();
