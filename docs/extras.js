@@ -89,6 +89,7 @@ const realFailed = new Set();   // Fotos, die nicht laden (dann nicht bei jedem 
 /* Schneedecke schätzen (keine Schneehöhen-Messung): Niederschlag bei Tagesmittel unter ca. 2 °C zählt als Schnee,
    bei Plusgraden schmilzt die Decke (ca. 2.5 mm Wasser je Grad und Tag). Aus den Messwerten der letzten Wochen gerechnet. */
 const SNOW = { swe: 0, at: 0, busy: false };
+const CATCH = 1.7;   // Eichung: der Regenmesser fängt Schnee zu wenig auf (15-20 cm Schnee am 2.1.2027 gegen ca. 10 mm gemessen)
 function ensureSnow() {
   if (SNOW.busy || Date.now() - SNOW.at < 30 * 60e3 || typeof StaticBackend === "undefined" || !StaticBackend.DATA_URL) return;
   SNOW.busy = true;
@@ -113,7 +114,7 @@ function ensureSnow() {
       for (const k of Object.keys(days).sort()) {
         const d = days[k]; if (!d.n) continue;
         const tm = d.s / d.n, f = Math.max(0, Math.min(1, (2 - tm) / 2.5));
-        swe += d.rd * f;
+        swe += d.rd * f * CATCH;
         swe = Math.max(0, swe - Math.max(0, tm) * 2.5);
       }
       SNOW.swe = swe; SNOW.at = Date.now();
@@ -131,7 +132,7 @@ function realArt(st, now, phase) {
   const liegt = SNOW.swe >= 6;   // ab ca. 6 mm Schneewasser (einige cm) gilt: Schnee liegt
   let set = null;
   if (st.snow) set = REAL.schnee;
-  else if (liegt) set = trueb ? REAL.schneeTrueb : SNOW.swe >= 20 ? REAL.schneeDicht : REAL.schneeDuenn;
+  else if (liegt) set = trueb ? REAL.schneeTrueb : SNOW.swe >= 15 ? REAL.schneeDicht : REAL.schneeDuenn;
   else if (seas === "winter") set = trueb ? REAL.winterTrueb : st.frost ? REAL.winterKalt : REAL.winterMild;
   else if (seas === "sommer") set = trueb ? REAL.sommerTrueb : REAL.sommer;
   else if (seas === "herbst") set = REAL.herbst;
