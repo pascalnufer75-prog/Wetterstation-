@@ -69,6 +69,31 @@ const ART_SEASON = {
   sommer: { tag: ["img/sommer-tag-hoch.jpg", "img/sommer-tag-hoch.jpg"] },
   winter: {},
 };
+// Echte Fotos vom Haus (liegen auf weitgereist.ch/jura). Fehlt eines, erscheint automatisch das gemalte Bild.
+const REAL_BASE = "https://weitgereist.ch/jura/wp-content/themes/jurahuettli/assets/img/";
+const REAL = {
+  schnee: ["schneefall"],                                  // es schneit
+  winterKalt: ["haus-winter", "winter-3", "winter"],       // Frost oder unter 0 Grad
+  winterMild: ["winter", "winter-3"],
+  winterTrueb: ["winter-2"],                               // bewölkt
+  sommer: ["sommer", "sommer-2"],
+  sommerTrueb: ["sommer-3"],
+  herbst: ["haus-schnee"],
+  // Frühling: noch kein Foto, dort gilt das gemalte Bild
+};
+const realFailed = new Set();   // Fotos, die nicht laden (dann nicht bei jedem Update neu versuchen)
+function realArt(st, now, phase) {
+  if (phase === "nacht" || (!st.snow && (st.raining || st.fog))) return null;   // Regen, Nebel und Nacht sind gemalt
+  const day = Math.floor(now / 864e5), pick = (a) => a[day % a.length];
+  const trueb = (st.cloud ?? 0) >= 0.6, seas = season(now);
+  let set = null;
+  if (st.snow) set = REAL.schnee;
+  else if (seas === "winter") set = trueb ? REAL.winterTrueb : st.frost ? REAL.winterKalt : REAL.winterMild;
+  else if (seas === "sommer") set = trueb ? REAL.sommerTrueb : REAL.sommer;
+  else if (seas === "herbst") set = REAL.herbst;
+  const url = set ? REAL_BASE + pick(set) + ".jpg" : null;
+  return url && !realFailed.has(url) ? url : null;
+}
 const season = (d) => { const m = d.getMonth(); return m >= 2 && m <= 4 ? "fruehling" : m <= 7 && m >= 5 ? "sommer" : m >= 8 && m <= 10 ? "herbst" : "winter"; };
 const weatherArt = (st) => st.snow ? "schnee" : st.raining ? "regen" : st.fog ? "nebel" : null;
 const artPhase = (st, now) => st.elev < -6 ? "nacht" : st.elev < 10 ? (now.getHours() < 12 ? "morgen" : "abend") : "tag";
@@ -85,14 +110,16 @@ function updateHouseArt(st, c) {
   const box = document.getElementById("art");
   if (!box) return;
   const now = c.ts ? new Date(c.ts * 1000) : new Date();
-  const phase = artPhase(st, now), wx = weatherArt(st), src = artSrc(wx || phase, now);
+  const phase = artPhase(st, now), wx = weatherArt(st), fallback = artSrc(wx || phase, now), real = realArt(st, now, phase), src = real || fallback;
   const cur = box.querySelector("img.on");
   if ((!cur || cur.getAttribute("src") !== src) && box.dataset.loading !== src) {
     box.dataset.loading = src;
     const img = new Image();
     img.alt = "Das Haus in Les Prés-d'Orvin";
     img.className = "art-img" + (src.includes("hoch") ? " tall" : "") + (wx ? " wx" : "");
+    img.onerror = () => { if (real && src === real) realFailed.add(real); if (src !== fallback) { box.dataset.loading = fallback; img.src = fallback; } else delete box.dataset.loading; };
     img.onload = () => {
+      if (img.naturalHeight > img.naturalWidth * 1.1) img.classList.add("tall");
       box.appendChild(img);
       requestAnimationFrame(() => requestAnimationFrame(() => img.classList.add("on")));   // sanft überblenden
       box.querySelectorAll("img").forEach((o) => { if (o !== img) { o.classList.remove("on"); setTimeout(() => o.remove(), 1800); } });
