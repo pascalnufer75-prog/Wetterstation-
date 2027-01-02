@@ -72,9 +72,12 @@ const ART_SEASON = {
 // Echte Fotos vom Haus (liegen auf weitgereist.ch/jura). Fehlt eines, erscheint automatisch das gemalte Bild.
 const REAL_BASE = "https://weitgereist.ch/jura/wp-content/themes/jurahuettli/assets/img/";
 const REAL = {
+  schneeDicht: ["winter"],                                 // viel Schnee, sonnig
+  schneeDuenn: ["haus-winter"],                            // wenig Schnee, Raureif
+  schneeTrueb: ["schneefall"],                             // Schnee, bewölkt (auch bei leichtem Schneefall)
   schnee: ["schneefall"],                                  // es schneit
-  winterKalt: ["haus-winter", "winter-3", "winter"],       // Frost oder unter 0 Grad
-  winterMild: ["winter", "winter-3"],
+  winterKalt: ["haus-winter", "winter-3"],                 // Frost, kein Schnee
+  winterMild: ["winter-2", "winter-3"],
   winterTrueb: ["winter-2"],                               // bewölkt
   sommer: ["sommer", "sommer-2"],
   sommerTrueb: ["sommer-3"],
@@ -82,12 +85,53 @@ const REAL = {
   // Frühling: noch kein Foto, dort gilt das gemalte Bild
 };
 const realFailed = new Set();   // Fotos, die nicht laden (dann nicht bei jedem Update neu versuchen)
+
+/* Schneedecke schätzen (keine Schneehöhen-Messung): Niederschlag bei Tagesmittel unter ca. 2 °C zählt als Schnee,
+   bei Plusgraden schmilzt die Decke (ca. 2.5 mm Wasser je Grad und Tag). Aus den Messwerten der letzten Wochen gerechnet. */
+const SNOW = { swe: 0, at: 0, busy: false };
+function ensureSnow() {
+  if (SNOW.busy || Date.now() - SNOW.at < 30 * 60e3 || typeof StaticBackend === "undefined" || !StaticBackend.DATA_URL) return;
+  SNOW.busy = true;
+  (async () => {
+    try {
+      const base = StaticBackend.DATA_URL;
+      const idx = await (await fetch(base + "index.json")).json();
+      const days = {};
+      for (const m of (idx.months || []).slice(-2)) {
+        const txt = await (await fetch(`${base}${m}.csv`)).text();
+        const L = txt.trim().split("\n"), h = L[0].split(",");
+        const iT = h.indexOf("temp_out"), iR = h.indexOf("rain_day"), iS = h.indexOf("ts");
+        for (const l of L.slice(1)) {
+          const c = l.split(","), t = parseFloat(c[iT]), r = parseFloat(c[iR]);
+          const k = new Date(c[iS] * 1000).toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
+          const d = days[k] || (days[k] = { rd: 0, s: 0, n: 0 });
+          if (!isNaN(r)) d.rd = Math.max(d.rd, r);
+          if (!isNaN(t)) { d.s += t; d.n++; }
+        }
+      }
+      let swe = 0;
+      for (const k of Object.keys(days).sort()) {
+        const d = days[k]; if (!d.n) continue;
+        const tm = d.s / d.n, f = Math.max(0, Math.min(1, (2 - tm) / 2.5));
+        swe += d.rd * f;
+        swe = Math.max(0, swe - Math.max(0, tm) * 2.5);
+      }
+      SNOW.swe = swe; SNOW.at = Date.now();
+      if (scene.st) updateHouseArt(scene.st, scene.c);
+    } catch (e) { SNOW.at = Date.now() - 25 * 60e3; /* in 5 Minuten nochmals */ }
+    SNOW.busy = false;
+  })();
+}
+
 function realArt(st, now, phase) {
+  ensureSnow();
   if (phase === "nacht" || (!st.snow && (st.raining || st.fog))) return null;   // Regen, Nebel und Nacht sind gemalt
   const day = Math.floor(now / 864e5), pick = (a) => a[day % a.length];
   const trueb = (st.cloud ?? 0) >= 0.6, seas = season(now);
+  const liegt = SNOW.swe >= 6;   // ab ca. 6 mm Schneewasser (einige cm) gilt: Schnee liegt
   let set = null;
   if (st.snow) set = REAL.schnee;
+  else if (liegt) set = trueb ? REAL.schneeTrueb : SNOW.swe >= 20 ? REAL.schneeDicht : REAL.schneeDuenn;
   else if (seas === "winter") set = trueb ? REAL.winterTrueb : st.frost ? REAL.winterKalt : REAL.winterMild;
   else if (seas === "sommer") set = trueb ? REAL.sommerTrueb : REAL.sommer;
   else if (seas === "herbst") set = REAL.herbst;
